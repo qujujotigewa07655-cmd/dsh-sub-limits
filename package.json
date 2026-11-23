@@ -1,6 +1,6 @@
 {
   "name": "dsh-sub-limits",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Shows provider subscription quota usage from native DSH oauth-subs accounts and the OpenCode Go plan in the sidebar.",
   "keywords": [
     "deepseek",
@@ -18,21 +18,24 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./lib/*": "./lib/*",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "files": [
-    "lib/index.js",
-    "lib/client.js",
-    "lib/provider-usage.js",
+    "lib/**/*.js",
+    "!lib/*.test.js",
     "cordis.patch.yml",
     "locale/en.json",
     "locale/ru.json",
     "icon.svg",
     "README.md"
   ],
+  "scripts": {
+    "test": "node --test lib/*.test.js"
+  },
   "engines": {
     "node": ">=20"
   },
