@@ -1,14 +1,14 @@
 # dsh-sub-limits
 
-Shows subscription quota usage in the sidebar footer, directly above Settings: native DSH accounts read through the running `dsh-plugin-oauth-subs` controller and, when a key is available, the OpenCode Go plan, the OpenRouter balance, the Alibaba Token Plan monthly credits and the DeepSeek key balance with the current off-peak pricing window.
+Shows subscription quota usage in the sidebar footer, directly above Settings: native DSH accounts read through the running `dsh-plugin-oauth-subs` controller and, when a key is available, the OpenCode Go plan, the OpenRouter balance, Ollama Cloud and the DeepSeek key balance with the current off-peak pricing window.
 
 ## What it shows
 
 - **Native DSH accounts.** The host reads provider-metered quotas from the running `dsh-plugin-oauth-subs` controller through its authenticated local API, without invoking OMP, reading OMP accounts, or creating a second authentication controller.
 - **OpenCode Go.** The host reads the subscription directly from its own gateway with the `OPENCODE_API_KEY` credential, resolved through the credentials service with the process environment as a fallback.
+- **OpenRouter.** The host reads the account balance and the key spending limit with the `OPENROUTER_API_KEY` credential. The account balance stays first; either OpenRouter route may fail without hiding the other.
 - **Independent pools.** Antigravity Gemini and Claude/GPT pools stay separate, and each account is its own row. Daily windows are labeled `24H`, not `5H`.
-- **OpenRouter.** The host reads the remaining money straight from OpenRouter with the `OPENROUTER_API_KEY` credential, resolved through the credentials service with the process environment as a fallback. The account balance is the headline number; a per-key spending limit is shown next to it, never instead of it.
-- **Alibaba Token Plan.** The host reads the monthly credit quota through the Bailian console gateway with the `bl` CLI over a console login. The tier's monthly total is the headline limit; used and remaining credits are shown in the expanded row.
+- **Ollama Cloud.** The host reads the included session and weekly allowances and the purchased balance straight from `https://ollama.com/api/balance` with the `OLLAMA_CLOUD_API_KEY` credential, resolved through the credentials service with the process environment as a fallback. The route is undocumented; the plugin polls it once per cycle, which stays inside the reported ten-requests-per-minute limit.
 - **DeepSeek.** The host reads the remaining key balance, with the granted and topped-up parts, straight from `https://api.deepseek.com/user/balance` with the `DEEPSEEK_API_KEY` credential, and labels the current pricing window as `peak` or `off-peak`.
 - **Known gaps stay visible.** Unavailable or unreported quota is shown as a dash, never as unlimited or zero usage. Ollama accounts whose native usage endpoint supplies no usable quota windows are unknown.
 
@@ -22,7 +22,7 @@ Sanitized snapshots, without credentials or raw provider errors, are atomically 
 
 ## Refresh, stale data and last-good values
 
-The browser polls once a minute and concurrent reads share a request. Automatic polling refreshes supported native account quotas once their successful reading is at least a minute old, or when it is missing or not ready. `?refresh=1` refreshes every supported account regardless of age. The loopback destination is pinned to the actual server port, forwards only the current authenticated request's cookie, and refuses redirects.
+The browser polls once a minute and concurrent reads share a request. Automatic polling refreshes supported native account quotas once their successful reading is at least a minute old, or when it is missing or not ready. `?refresh=1` refreshes every supported account regardless of age. The native bridge sends requests only to `127.0.0.1` on the receiving server's port and never follows redirects. For a request admitted by DSH, it preserves the original `Host` and session cookie so authority-bound sessions work behind a reverse proxy. Forwarded headers do not control the connection destination and are not relayed.
 
 Account failures retain the last good values and their successful-update time, marked stale; a bridge failure retains the whole previous snapshot. A successful account enumeration removes logged-out accounts. Quotas older than five minutes are also marked stale. A reset timestamp in the past marks that window stale — the adapter never invents a new zero-usage window. Native USD allowances with no declared duration remain period-unknown rather than being fabricated into a 5H or monthly limit; their used/limit amounts and purchased USD currency are preserved in the details.
 
@@ -32,9 +32,7 @@ The browser half registers into `sidebar.footer.action`. The compact rail shows 
 
 OpenCode Go supplies rolling five-hour, weekly and monthly spend meters in micro-cents from `GET https://opencode.ai/console/api/go/status`, with `GET https://opencode.ai/zen/go/v1/usage` as the percent-and-reset fallback for keys the console route rejects. A rejected key and no stored key are different: the first stays visible as unknown, the second shows no row at all. A failed read keeps the preceding percentages marked stale, and the key itself is never written to the snapshot.
 
-OpenRouter supplies two dollar balances from `GET https://openrouter.ai/api/v1/credits` and `GET https://openrouter.ai/api/v1/key`. The account balance is `total_credits - total_usage`, the money actually left on the account; the key balance is `limit_remaining` against the key's own `limit`, a narrower cap that only some keys carry. Both are listed in the expanded row with their used/limit amounts, the account balance first. Either route may fail on its own and the other still reports; a key without a limit reports the account balance alone. OpenRouter is read only when the provider is configured, and the same absent/unknown/stale rules as OpenCode Go apply.
-
-Alibaba Token Plan supplies a monthly credit quota through the Bailian console gateway, read with the `bl` CLI over an authenticated console session: `zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage`, `…/subscription` and `…/quota-config` on the `ap-southeast-1` international site. The reported `per1MonthPercentage` is a fraction of the month rather than a percent, so it is multiplied by 100; the tier's `monthly` total from `quota-config`, matched by the subscription `specCode`, turns it into used and remaining credits against the `30D` window with its reset countdown. The model API key alone cannot read this quota — the inference gateway answers `404` and the console host redirects — so a console login is required, and an expired session keeps the last reading marked stale. A missing CLI leaves the row absent, and the provider is read only when it is configured.
+OpenRouter supplies two dollar balances from `GET https://openrouter.ai/api/v1/credits` and `GET https://openrouter.ai/api/v1/key`. The account balance is `total_credits - total_usage`; the key balance is `limit_remaining` against the key's own `limit`. Both are listed in the expanded row, account first. Either route may fail on its own and the other still reports. OpenRouter is read only when the provider is configured; a missing key leaves the row absent, a failed read keeps the last balance stale, and a replaced key never reuses the previous balance.
 
 DeepSeek supplies the key balance from `GET https://api.deepseek.com/user/balance`. `total_balance` is the headline number; `granted_balance` and `topped_up_balance` are listed beside it when reported. Peak hours are `01:00–04:00` and `06:00–10:00` UTC, Monday through Friday; every other hour, weekends included, is off-peak at half the peak price. The row carries a `peak` or `off-peak` chip with a countdown to the next change. Chinese public holidays are off-peak in full but are not in the panel's calendar, so on a holiday the chip can say `peak` while the provider bills off-peak. DeepSeek is read only when the provider is configured, and the same absent/unknown/stale rules as OpenCode Go apply.
 
@@ -54,7 +52,7 @@ Three states stay distinguishable:
 
 A percentage and a money balance are different units, so the summary never puts one beside the other: while any account reports a percentage, the summary counts only percentages; when percentages are absent and one balance unit remains, it shows the lowest balance of that unit; several units are listed separately rather than compared. Expanded rows keep the used/limit amounts next to every window, with `usd` and `credits` spelled out.
 
-A window is dropped from the visible reading when its reset time has passed, or when its reading is older than the window itself (a five-hour reading older than five hours, a monthly reading older than 30 days). The panel never substitutes a fresh-looking zero for an expired window; the expanded row shows `5H window expired` instead. `5H`, `7D`, `30D` and `All` still select the same windows as before, and a missing five-hour reading stays `—`.
+A window is dropped from the visible reading when its reset time has passed, or when its reading is older than the window itself (a five-hour reading older than five hours, a monthly reading older than 30 days). The panel never substitutes a fresh-looking zero for an expired window; the expanded row shows `5H window expired` instead. `5H`, `7D`, `30D` and `All` still select the same windows as before, and a missing five-hour reading stays `—`. Reset countdowns for `7D` and `30D` use days and hours; shorter windows keep hours and minutes.
 
 Unmounting the slot aborts both request phases through one `AbortController` and clears the poll timer and the refresh-feedback timer; a response that arrives afterwards is ignored.
 
@@ -78,7 +76,7 @@ Installing from the tarball leaves the working checkout out of the loop:
 
 ```sh
 npm pack .
-dsh plugin --profile web add /path/to/dsh-sub-limits-1.2.0.tgz
+dsh plugin --profile web add /path/to/dsh-sub-limits-1.2.7.tgz
 dsh --profile web --dump-config
 ```
 
@@ -89,7 +87,7 @@ dsh plugin --profile web add link:/root/DSH/dsh-sub-limits
 dsh --profile web --dump-config
 ```
 
-The host entry point imports from a plain extraction of the tarball, outside any checkout: `tar -xzf dsh-sub-limits-1.2.0.tgz` into `node_modules/dsh-sub-limits` makes `import('dsh-sub-limits')` resolve `apply` and both new modules. The browser half is not a standalone ES module; like every DSH client plugin it registers through `window.__ModuleLoader__`, so its import is only meaningful inside the running Web client.
+The host entry point imports from a plain extraction of the tarball, outside any checkout: `tar -xzf dsh-sub-limits-1.2.7.tgz` into `node_modules/dsh-sub-limits` makes `import('dsh-sub-limits')` resolve `apply` and its modules. The browser half is not a standalone ES module; like every DSH client plugin it registers through `window.__ModuleLoader__`, so its import is only meaningful inside the running Web client.
 
 ### Rollback
 
@@ -104,4 +102,4 @@ Removing the plugin stops the route and the slot; the snapshot file stays on dis
 
 Verified only against what this build was actually run on: DSH `0.2.2-rc.5` (the version installed in the host checkout) with `dsh-plugin-subscriptions` `0.9.14`. The native protocol uses `POST /api/subscriptions-auth.status` and `POST /api/subscriptions-auth.usage` with the `client-request` envelope `{type, rpcId, method, payload}`, and the legacy bridge stays available only when that route is provably absent. No wider DSH range is declared: any other DSH or subscriptions release is unverified, and the plugin degrades to the legacy bridge or to stale rows instead of guessing. Verification was synthetic and local — the test suite, a `127.0.0.1` loopback server and a separate Node process for the cold-start checks — not a live run against the user's real accounts.
 
-Native account quotas require `dsh-plugin-oauth-subs` in the same profile; without a stored `OPENCODE_API_KEY`, the OpenCode Go row is simply absent, and without a stored `OPENROUTER_API_KEY`, the OpenRouter row is simply absent; without a stored `DEEPSEEK_API_KEY`, the DeepSeek row is simply absent. The Alibaba Token Plan row additionally needs `bailian-cli` (`npm install -g bailian-cli`) and a console login performed in a browser on the host (`bl auth login --console --no-browser --console-site international`); the model API key alone cannot read the plan quota.
+Native account quotas require `dsh-plugin-oauth-subs` in the same profile; without a stored `OPENCODE_API_KEY`, the OpenCode Go row is simply absent; without a stored `OPENROUTER_API_KEY`, the OpenRouter row is simply absent; without a stored `DEEPSEEK_API_KEY`, the DeepSeek row is simply absent.

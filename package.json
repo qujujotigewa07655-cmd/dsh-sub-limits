@@ -1,7 +1,7 @@
 {
   "name": "dsh-sub-limits",
-  "version": "1.2.0",
-  "description": "Shows provider subscription quota usage from native DSH oauth-subs accounts and the OpenCode Go plan in the sidebar.",
+  "version": "1.2.7",
+  "description": "Shows provider subscription quota usage from native DSH oauth-subs accounts, OpenCode Go, OpenRouter, Ollama Cloud and DeepSeek in the sidebar.",
   "keywords": [
     "deepseek",
     "deepseek-harness",
