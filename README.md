@@ -1,5 +1,7 @@
 # dsh-sub-limits
 
+[English](README.md) | [Русский](README.ru.md)
+
 Shows subscription quota usage in the sidebar footer, directly above Settings: native DSH accounts read through the running `dsh-plugin-oauth-subs` controller and, when a key is available, the OpenCode Go plan, the OpenRouter balance, Ollama Cloud and the DeepSeek key balance with the current off-peak pricing window.
 
 ## What it shows
