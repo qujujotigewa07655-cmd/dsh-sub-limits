@@ -54,7 +54,7 @@ Three states stay distinguishable:
 
 A percentage and a money balance are different units, so the summary never puts one beside the other: while any account reports a percentage, the summary counts only percentages; when percentages are absent and one balance unit remains, it shows the lowest balance of that unit; several units are listed separately rather than compared. Expanded rows keep the used/limit amounts next to every window, with `usd` and `credits` spelled out.
 
-A window is dropped from the visible reading when its reset time has passed, or when its reading is older than the window itself (a five-hour reading older than five hours, a monthly reading older than 30 days). The panel never substitutes a fresh-looking zero for an expired window; the expanded row shows `5H window expired` instead. `5H`, `7D`, `30D` and `All` still select the same windows as before, and a missing five-hour reading stays `—`. Reset countdowns for `7D` and `30D` use days and hours; shorter windows keep hours and minutes.
+A row whose account reports nothing for the selected period falls back to the largest window that account does report, and the row labels that window; the summary still counts only the selected period. A window is dropped from the visible reading when its reset time has passed, or when its reading is older than the window itself (a five-hour reading older than five hours, a monthly reading older than 30 days). The panel never substitutes a fresh-looking zero for an expired window; the expanded row shows `5H window expired` instead. `5H`, `7D`, `30D` and `All` still select the same windows as before, and a missing five-hour reading stays `—`. Reset countdowns for `7D` and `30D` use days and hours; shorter windows keep hours and minutes.
 
 Unmounting the slot aborts both request phases through one `AbortController` and clears the poll timer and the refresh-feedback timer; a response that arrives afterwards is ignored.
 
@@ -78,7 +78,7 @@ Installing from the tarball leaves the working checkout out of the loop:
 
 ```sh
 npm pack .
-dsh plugin --profile web add /path/to/dsh-sub-limits-1.2.7.tgz
+dsh plugin --profile web add /path/to/dsh-sub-limits-1.2.8.tgz
 dsh --profile web --dump-config
 ```
 
@@ -89,7 +89,7 @@ dsh plugin --profile web add link:/root/DSH/dsh-sub-limits
 dsh --profile web --dump-config
 ```
 
-The host entry point imports from a plain extraction of the tarball, outside any checkout: `tar -xzf dsh-sub-limits-1.2.7.tgz` into `node_modules/dsh-sub-limits` makes `import('dsh-sub-limits')` resolve `apply` and its modules. The browser half is not a standalone ES module; like every DSH client plugin it registers through `window.__ModuleLoader__`, so its import is only meaningful inside the running Web client.
+The host entry point imports from a plain extraction of the tarball, outside any checkout: `tar -xzf dsh-sub-limits-1.2.8.tgz` into `node_modules/dsh-sub-limits` makes `import('dsh-sub-limits')` resolve `apply` and its modules. The browser half is not a standalone ES module; like every DSH client plugin it registers through `window.__ModuleLoader__`, so its import is only meaningful inside the running Web client.
 
 ### Rollback
 
